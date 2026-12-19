@@ -243,8 +243,20 @@ def expiring_table(rows: list[dict]) -> None:
         "Your price": r["offer_price"],
         "Open offers": r["live_offers"],
     } for r in rows])
+    table = df
+    if st.session_state.get("dark_mode"):
+        table = df.style.set_properties(
+            **{"background-color": "#111827", "color": "#f3f4f6", "border-color": "#374151"}
+        ).set_table_styles([{
+            "selector": "th",
+            "props": [
+                ("background-color", "#1f2937"),
+                ("color", "#f3f4f6"),
+                ("border-color", "#374151"),
+            ],
+        }])
     st.dataframe(
-        df, hide_index=True, width="stretch",
+        table, hide_index=True, width="stretch",
         column_config={
             "Days left": st.column_config.ProgressColumn("Days left", min_value=0, max_value=60, format="%d days"),
             "Your price": st.column_config.NumberColumn("Your price", format="Rs %d"),

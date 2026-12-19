@@ -212,6 +212,16 @@ DARK_CSS = textwrap.dedent(
         border-color: #4b5563;
         color: #f3f4f6;
     }
+    .stApp [data-testid="stPopoverButton"],
+    [role="dialog"] [data-testid="stPopoverButton"] {
+        background-color: #374151 !important;
+        border-color: #4b5563 !important;
+        color: #f3f4f6 !important;
+    }
+    .stApp [data-testid="stPopoverButton"] *,
+    [role="dialog"] [data-testid="stPopoverButton"] * {
+        color: #f3f4f6 !important;
+    }
     [data-testid="stAppViewContainer"] button[data-testid="stBaseButton-primary"],
     [role="dialog"] button[data-testid="stBaseButton-primary"] {
         background-color: #7c3aed;
@@ -226,6 +236,35 @@ DARK_CSS = textwrap.dedent(
     [role="dialog"] [data-baseweb="select"] div {
         background-color: #172033;
         color: #f3f4f6;
+    }
+    [data-testid="stBottom"],
+    [data-testid="stBottomBlockContainer"] {
+        background-color: #111827 !important;
+    }
+    [data-testid="stBottomBlockContainer"] [data-testid="stChatInput"] {
+        background-color: #1f2937 !important;
+    }
+    [data-testid="stBottomBlockContainer"] [data-testid="stChatInputTextArea"] {
+        background-color: #172033 !important;
+        color: #f3f4f6 !important;
+    }
+    .stApp [data-testid="stExpander"] summary,
+    [role="dialog"] [data-testid="stExpander"] summary {
+        background-color: #1f2937 !important;
+        color: #f3f4f6 !important;
+    }
+    .stApp [data-testid="stExpander"] summary *,
+    [role="dialog"] [data-testid="stExpander"] summary * {
+        color: #f3f4f6 !important;
+    }
+    .stApp [data-testid="stCode"],
+    .stApp [data-testid="stCode"] pre,
+    .stApp [data-testid="stCode"] code,
+    [role="dialog"] [data-testid="stCode"],
+    [role="dialog"] [data-testid="stCode"] pre,
+    [role="dialog"] [data-testid="stCode"] code {
+        background-color: #172033 !important;
+        color: #f3f4f6 !important;
     }
     .stApp iframe[title="st.dataframe"] {
         filter: invert(0.88) hue-rotate(180deg);
