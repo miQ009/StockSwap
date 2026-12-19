@@ -1,13 +1,31 @@
-"""AI-assisted inventory recommendations for StockSwap."""
+"""AI-assisted inventory recommendations for StockSwap.
+
+Works with any key llm.py understands (Gemini, Claude or OpenAI) and falls back to rules.
+"""
 
 from __future__ import annotations
 
 import json
-import re
 from typing import Any
 
+import llm
 
-MISSING_KEY_MESSAGE = "Anthropic API key is not configured."
+MISSING_KEY_MESSAGE = "No AI key is set up, so this is a rules-based estimate."
+
+RECOMMENDATION_SCHEMA = {
+    "type": "object",
+    "properties": {
+        "recommended_discount_percent": {"type": "number"},
+        "recommended_selling_price": {"type": "number"},
+        "quantity_to_list": {"type": "integer"},
+        "quantity_to_hold": {"type": "integer"},
+        "suggested_target_area": {"type": "string"},
+        "urgency": {"type": "string", "enum": ["Low", "Medium", "High"]},
+        "explanation": {"type": "string"},
+    },
+    "required": ["recommended_discount_percent", "recommended_selling_price", "quantity_to_list",
+                 "quantity_to_hold", "suggested_target_area", "urgency", "explanation"],
+}
 
 
 def rule_based_recommendation(inventory: dict[str, Any]) -> dict[str, Any]:
@@ -82,32 +100,6 @@ def rule_based_recommendation(inventory: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-def get_secret(secret_key: str, fallback: dict[str, Any] | None = None) -> str | None:
-    try:
-        import streamlit as st
-
-        value = st.secrets.get(secret_key)
-        if value:
-            return str(value)
-        if fallback:
-            section = st.secrets.get(fallback.get("section", ""), {})
-            if isinstance(section, dict) and section.get(fallback.get("key", "")):
-                return str(section[fallback["key"]])
-    except Exception:
-        return None
-    return None
-
-
-def _extract_json(text: str) -> dict[str, Any]:
-    cleaned = text.strip()
-    cleaned = re.sub(r"^```(?:json)?\s*", "", cleaned, flags=re.IGNORECASE)
-    cleaned = re.sub(r"\s*```$", "", cleaned)
-    parsed = json.loads(cleaned)
-    if not isinstance(parsed, dict):
-        raise ValueError("AI response was not a JSON object.")
-    return parsed
-
-
 def validate_recommendation(data: dict[str, Any], inventory: dict[str, Any]) -> dict[str, Any]:
     required = {
         "recommended_discount_percent",
@@ -153,25 +145,17 @@ def validate_recommendation(data: dict[str, Any], inventory: dict[str, Any]) -> 
         "suggested_target_area": target_area,
         "urgency": data["urgency"],
         "explanation": explanation,
-        "source": "Anthropic Claude",
+        "source": "AI",
     }
 
 
 def generate_recommendation(inventory: dict[str, Any]) -> dict[str, Any]:
-    api_key = get_secret("ANTHROPIC_API_KEY", {"section": "anthropic", "key": "api_key"})
-    if not api_key:
+    status = llm.status()
+    if not status["ready"]:
         result = rule_based_recommendation(inventory)
         result["explanation"] = MISSING_KEY_MESSAGE + " " + result["explanation"]
         return result
 
-    try:
-        import anthropic
-    except ImportError:
-        result = rule_based_recommendation(inventory)
-        result["explanation"] = "Anthropic SDK is unavailable. " + result["explanation"]
-        return result
-
-    target_areas = inventory.get("target_areas", [])
     prompt = {
         "product_name": inventory["product_name"],
         "category": inventory["category"],
@@ -179,38 +163,26 @@ def generate_recommendation(inventory: dict[str, Any]) -> dict[str, Any]:
         "original_price_per_unit": inventory["original_price"],
         "days_remaining": inventory["days_remaining"],
         "seller_city": inventory["seller_city"],
-        "available_target_areas": target_areas,
+        "available_target_areas": inventory.get("target_areas", []),
     }
     system = (
-        "You are an inventory recommendation assistant for a B2B marketplace. "
+        "You are an inventory pricing assistant for a B2B marketplace in Pakistan; prices are in rupees. "
         "Do not invent market demand or claim an area has high demand unless supplied data supports it. "
-        "Never recommend selling expired products. Return only valid JSON matching the requested schema."
+        "Never recommend selling expired products. quantity_to_list + quantity_to_hold must not exceed quantity. "
+        "If no target area is given, set suggested_target_area to \"No target area selected\". "
+        "Keep the explanation to two or three sentences."
     )
-    user = (
-        "Create an inventory recommendation for this data: "
-        + json.dumps(prompt)
-        + "\nReturn JSON with exactly these keys: "
-        "recommended_discount_percent (number), recommended_selling_price (number), "
-        "quantity_to_list (integer), quantity_to_hold (integer), suggested_target_area (string), "
-        "urgency (Low, Medium, or High), explanation (string). "
-        "If no target area is sufficient, set suggested_target_area to "
-        "\"No target area selected\" and explain the limitation."
-    )
-
-    model = get_secret("ANTHROPIC_MODEL") or "claude-sonnet-4-20250514"
     try:
-        client = anthropic.Anthropic(api_key=api_key)
-        message = client.messages.create(
-            model=model,
-            max_tokens=700,
-            system=system,
-            messages=[{"role": "user", "content": user}],
-        )
-        text = "".join(block.text for block in message.content if getattr(block, "type", None) == "text")
-        return validate_recommendation(_extract_json(text), inventory)
-    except Exception as exc:
+        data = llm.generate_json(system, "Recommend a discount and quantities for: " + json.dumps(prompt),
+                                 RECOMMENDATION_SCHEMA)
+        result = validate_recommendation(data, inventory)
+    except llm.AIError as exc:
         result = rule_based_recommendation(inventory)
-        result["explanation"] = (
-            "AI service unavailable (" + exc.__class__.__name__ + "). " + result["explanation"]
-        )
+        result["explanation"] = f"{exc} Rules-based estimate instead. " + result["explanation"]
         return result
+    except (ValueError, TypeError, KeyError):
+        result = rule_based_recommendation(inventory)
+        result["explanation"] = "The AI reply could not be used. Rules-based estimate instead. " + result["explanation"]
+        return result
+    result["provider"] = status["provider"]
+    return result
