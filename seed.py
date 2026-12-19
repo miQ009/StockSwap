@@ -54,14 +54,12 @@ def seed_data() -> None:
     b = DEMO_BUYER
     # Deal at "Open": demo buyer interested in Haji's biscuits
     db.create_deal(ids[7], b["name"], b["city"], b["whatsapp"], "Cash", 480, note="Can pick up Friday.")
-    # Deal at "Offer Sent": demo buyer -> Demo seller's tea (seller can click "Mark Agreed")
+    # Demo offer remains Open: demo buyer -> Demo seller's tea
     d2 = db.create_deal(ids[1], b["name"], b["city"], b["whatsapp"], "Swap", 0,
                         swap_item="20 cartons of cold drinks", note="Happy to deliver to your shop.")
-    db.set_deal_status(d2, "Offer Sent")
-    # Deal at "Agreed": another buyer on Noor's ORS (listing leaves the feed)
+    # Accepted demo deal: another buyer on Noor's ORS
     d3 = db.create_deal(ids[5], "Lahore Care Chemist", "Lahore", "0321-5550101", "Cash", 250)
-    db.set_deal_status(d3, "Offer Sent")
-    db.set_deal_status(d3, "Agreed")
+    db.accept_deal(d3, "0322-7654321")
 
 
 def seed_if_empty() -> bool:
